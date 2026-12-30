@@ -27,3 +27,8 @@ python3 build.py --target utils  # support utilities only
 ```
 
 Original per-target handoff and recovery notes are preserved in `dos/`, `nt/`, `utils/`, or `docs/`.
+
+## Release Notes (Patched / Dual-Platform)
+
+See [`RELEASE_NOTES.md`](./RELEASE_NOTES.md) for the full sysop changelog, bug fixes, and DOS/NT design choices.
+- **New Worldgroup 3.x NT Port:** Added Worldgroup 3.x NT build (`LING.DLL`, 20,480 B) with `WLDLINGO.H` and `wg3_compat.c` Btrieve→DFA layer.
