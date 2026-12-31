@@ -14,7 +14,7 @@ void save_high_scores(void);
 void delete_player(char *userid);
 void lingo_shutdown(void);
 
-struct module lingo_module = {
+struct module lingo_module = { /* BBS lifecycle and input callbacks. */
      "",                           /* the name comes from WLDLINGO.MDF         */
      NULL,
      lingo_input,
@@ -27,32 +27,33 @@ struct module lingo_module = {
      lingo_shutdown
 };
 
-int word_start[WORDS_PER_LINE] = {0, 6, 12, 18, 24, 30, 36};
+int word_start[WORDS_PER_LINE] = {0, 6, 12, 18, 24, 30, 36}; /* Byte offsets of the five-letter words in a comma-separated line. */
 
-FILE *messages;
-FILE *word_list;
-int module_number;
-int activation;
-BTVFILE *word_file;
-BTVFILE *score_file;
-BTVFILE *player_file;
-char typed_letter[2];
-char word_letter[2];
-struct wordline new_line;
-struct wordline *line;
-unsigned word_count;
-unsigned line_count;
-int high_changed;
-int save_interval;
+FILE *messages; /* Lingo message catalog. */
+FILE *word_list; /* Plain-text dictionary used to populate the word database. */
+int module_number; /* BBS state number assigned to Lingo. */
+int activation; /* Registration mode used to limit play. */
+BTVFILE *word_file; /* Btrieve dictionary indexed by line number. */
+BTVFILE *score_file; /* Btrieve file holding the high-score table. */
+BTVFILE *player_file; /* Btrieve file holding personal bests by user ID. */
+char typed_letter[2]; /* Single guess letter formatted for the ANSI board. */
+char word_letter[2]; /* Single puzzle letter formatted for comparison or display. */
+struct wordline new_line; /* Dictionary record assembled during initial import. */
+struct wordline *line; /* Dictionary record selected for the current caller. */
+unsigned word_count; /* Number of dictionary words available for play. */
+unsigned line_count; /* Number of numbered dictionary records. */
+int high_changed; /* Whether the in-memory ranking needs saving. */
+int save_interval; /* Seconds between ranking saves. */
 struct player high[HIGH_SCORES+1]; /* the last one is a work record            */
-struct player *player;
-struct game *game;
-struct usracc *account;
-char *guess;
-char *guess_letter;
+struct player *player; /* Persistent score fields for the active caller. */
+struct game *game; /* Per-channel game storage selected for the active caller. */
+struct usracc *account; /* BBS account associated with the current game. */
+char *guess; /* Current guess text. */
+char *guess_letter; /* Position in the guess currently being checked. */
 
 void save_periodically(void);
 
+/* Load the dictionary, score tables and module options, then register Lingo with the BBS. */
 void EXPORT init__ling(void)
 {
      int i;
@@ -137,6 +138,7 @@ void EXPORT init__ling(void)
      }
 }
 
+/* Print the ten high scores from the in-memory ranking. */
 void show_high_scores(void)
 {
      int i;
@@ -148,6 +150,7 @@ void show_high_scores(void)
      outprf(usrnum);
 }
 
+/* Reset the caller's score and word history and show the first puzzle. */
 void start_game(void)
 {
      int i;
@@ -175,14 +178,16 @@ void start_game(void)
      rstbtv();
 }
 
+/* Position the ANSI cursor for the guessing board. */
 void move_cursor(int column, int row)
 {
-     char sequence[16];
+     char sequence[16]; /* ANSI cursor-position sequence. */
 
      strcpy(sequence, spr("\033[%d;%dH", row, column));
      prf(sequence);
 }
 
+/* Display the caller's current score and the value remaining for this word. */
 void show_status(void)
 {
      move_cursor(54, 3);
@@ -200,6 +205,7 @@ void show_status(void)
      outprf(usrnum);
 }
 
+/* Erase the previous guess from the ANSI input area. */
 void clear_input_line(void)
 {
      setmbk(messages);
@@ -209,6 +215,7 @@ void clear_input_line(void)
      rstmbk();
 }
 
+/* Store the caller's personal best in the player database. */
 void save_player(void)
 {
      stzcpy(player->name, account->userid, NAME_SIZE);
@@ -254,6 +261,7 @@ void enter_high_score(void)
      high_changed = 1;
 }
 
+/* Write pending changes to the high-score database. */
 void save_high_scores(void)
 {
      int i;
@@ -271,12 +279,14 @@ void save_high_scores(void)
      }
 }
 
+/* Save changed high scores and reschedule the periodic save. */
 void save_periodically(void)
 {
      save_high_scores();
      rtkick(save_interval, save_periodically);
 }
 
+/* Finish the current game and return the caller to the menu. */
 void end_game(void)
 {
      setmbk(messages);
@@ -295,6 +305,7 @@ void end_game(void)
      rstmbk();
 }
 
+/* Add the current word's value to the caller's game score. */
 void add_points(void)
 {
      game->score += game->points;
@@ -306,6 +317,7 @@ void add_points(void)
      }
 }
 
+/* Select a word the caller has yet to see and reset the guessing board. */
 void next_word(void)
 {
      int i;
@@ -366,9 +378,9 @@ void next_word(void)
 void show_guess(void)
 {
      int i;
-     int column;
-     int place;
-     char mark;
+     int column; /* Display column for the current letter. */
+     int place; /* Position of the letter in the guess. */
+     char mark; /* Feedback marker for the current letter. */
 
      column = 6;
      for (i = 0 ; i < WORD_LENGTH ; i++, column += 2) {
@@ -403,9 +415,10 @@ void show_guess(void)
      game->row++;
 }
 
+/* Dispatch the current caller's menu response or word guess. */
 int lingo_input(void)
 {
-     int stay;
+     int stay; /* Return value controlling whether the caller stays in the module. */
 
      setmbk(messages);
      if (activation == CODE_NONE) {
@@ -515,12 +528,14 @@ int lingo_input(void)
      return stay;
 }
 
+/* Select and restore the Lingo message catalog on hangup. */
 void lingo_hangup(void)
 {
      setmbk(messages);
      rstmbk();
 }
 
+/* Remove a deleted BBS account from the player database. */
 void delete_player(char *userid)
 {
      setbtv(player_file);
@@ -530,6 +545,7 @@ void delete_player(char *userid)
      rstbtv();
 }
 
+/* Close Lingo's data files at BBS shutdown. */
 void lingo_shutdown(void)
 {
      high_changed = 1;

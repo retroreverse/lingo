@@ -25,34 +25,34 @@
 #define CODE_TRIAL       4
 
 struct player {                    /* WLDLIPLR.DAT and WLDLISCR.DAT            */
-     char name[NAME_SIZE];
-     char score[SCORE_SIZE];
-     char spare[5];
+     char name[NAME_SIZE]; /* +0x00 User ID used as the Btrieve key. */
+     char score[SCORE_SIZE]; /* +0x1E Personal best encoded as decimal text. */
+     char spare[5]; /* +0x26 Reserved bytes in the known record prefix. */
 };
 
 struct wordline {                  /* WLDLINGO.DAT: one line of LWORD.DAT      */
-     char number[6];               /*   line number as text, from 1            */
-     char words[80];               /*   seven words with commas between them   */
+     char number[6];               /* +0x00 One-based dictionary line number as text. */
+     char words[80];               /* +0x06 Seven comma-separated words. */
 };
 
 struct game {                     /* a player's volatile data                 */
-     struct player player;
+     struct player player; /* Persistent score record for this caller. */
      struct wordline line;         /*   the line the current word is in        */
      int word_index;               /*   the word's place in that line          */
      int played;                   /*   a game was started since entering      */
      int guesses;                  /*   wrong guesses at this word             */
      int points;                   /*   what this word is worth now            */
      int row;                      /*   screen row for the next guess          */
-     int correct;
-     int missed;
-     int word_number;
-     long score;
-     long best;
+     int correct; /* Number of puzzles solved this game. */
+     int missed; /* Number of puzzles missed this game. */
+     int word_number; /* Number of puzzles presented this game. */
+     long score; /* Total points earned during this game. */
+     long best; /* Highest total stored for this caller. */
      char is_new;                  /*   'y': not yet in WLDLIPLR.DAT           */
-     char word[WORD_LENGTH+1];
+     char word[WORD_LENGTH+1]; /* Current five-letter puzzle and its terminator. */
      char seen[MAX_WORDS];         /*   'y': shown in this game (see next_word) */
 };
 
-extern char expiry_date[];
+extern char expiry_date[]; /* Trial expiration text shared with the activation code. */
 
 int activation_status(char *activation_code, long version_key, long product_key);
